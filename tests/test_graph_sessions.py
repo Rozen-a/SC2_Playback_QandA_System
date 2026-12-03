@@ -15,6 +15,30 @@ class GraphSessionTests(TestCase):
     用模拟路由与真实回放查询验证多轮状态。
     """
 
+    def test_invalid_null_string_preserves_question_for_next_turn(self):
+        """
+        首轮字符串 null 被拒后保留原问题，补回放时恢复正确时刻。
+        """
+        question = "第二个采样点，双方当前矿量各是多少？"
+        invalid = {"route": "numeric", "replay_id": "null", "sample_ordinal": 2,
+                   "game_loop": None, "metric": "minerals_current"}
+        valid = {**invalid, "replay_id": "A"}
+        router = Mock(side_effect=[{"response": {"answer": json.dumps(value)}} for value in (invalid, valid)])
+        generate = Mock(return_value={"response": {"answer": "答案：Lambo 35、MaxPax 40。"}})
+        graph = build_graph(Mock(), generate, router=router)
+        store = SessionStore()
+        sid = store.create().session_id
+        first = invoke_session(graph, store, sid, question)
+        self.assertEqual(first["status"], "clarify")
+        self.assertEqual(first["error"]["code"], "invalid_route")
+        self.assertEqual(store.get(sid).pending_question, question)
+        generate.assert_not_called()
+        second = invoke_session(graph, store, sid, "回放 A")
+        self.assertEqual(second["status"], "ok")
+        self.assertEqual(second["tool_calls"][-1]["arguments"], {"replay_id": "A", "game_loop": 160})
+        self.assertIsNone(store.get(sid).pending_question)
+        generate.assert_called_once()
+
     def test_missing_condition_resumes_and_clears_pending(self):
         """
         分别验证缺回放和缺时刻，多轮补齐后重新查询。

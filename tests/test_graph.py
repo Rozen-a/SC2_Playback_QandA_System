@@ -53,7 +53,8 @@ class GraphTests(TestCase):
         result = invoke_session(build_graph(search, generate,
             router=Mock(return_value={"response": {"answer": '{"route":"other"}'}})),
             store, store.create().session_id, "查矿量")
-        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["status"], "clarify")
+        self.assertEqual(result["error"]["code"], "invalid_route")
         self.assertEqual(result["graph_nodes"], ["route", "finish"])
         search.assert_not_called()
         generate.assert_not_called()

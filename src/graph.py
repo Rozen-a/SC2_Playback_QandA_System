@@ -6,11 +6,12 @@ from collections.abc import Callable
 
 from src.chain import build_components, session_chain_input
 from src.context import SessionStore
+from src.execution import counted_client, scoped_graph
 from dataclasses import asdict
 from src.replay.tool_qa import read_explicit_target
 
 
-def build_graph(search: Callable, generate: Callable, *, budget=None, router=None):
+def build_graph(search: Callable, generate: Callable, *, budget=None, router=None, max_model_calls=6):
     """
     编译混合问题状态图，发生错误时通过结束节点返回结果。
 
@@ -19,17 +20,19 @@ def build_graph(search: Callable, generate: Callable, *, budget=None, router=Non
         generate (Callable): 真实或模拟的生成函数。
         budget (tuple | None): 分词计数函数、上下文上限和输出预留。
         router (Callable | None): 原始模型的路线客户端，提供时启用三路线。
+        max_model_calls (int): 每轮模型调用上限，允许 1 至 6，路由与回答共用。
 
     Returns:
-        CompiledStateGraph: 接收字典状态的可执行图。
+        RunnableLambda: 接收字典状态、逐轮统计调用次数的同步图入口。
     """
     # 显式提供路由模型时启用 T08-02；未提供时保持 T08-01 的固定混合路径。
     if router is not None:
         from src.routing import build_routed_graph
-        return build_routed_graph(search, generate, router, budget=budget)
+        graph = build_routed_graph(search, counted_client(generate), counted_client(router), budget=budget)
+        return scoped_graph(graph, max_model_calls)
     from langgraph.graph import END, START, StateGraph
 
-    components = build_components(search, generate, budget=budget)
+    components = build_components(search, counted_client(generate), budget=budget)
     graph = StateGraph(dict)
     for name, node in components.items():
         graph.add_node(name, node)
@@ -74,7 +77,7 @@ def build_graph(search: Callable, generate: Callable, *, budget=None, router=Non
         graph.add_conditional_edges(current, next_node, {"stop": "finish", "continue": following})
     graph.add_edge("answer", "finish")
     graph.add_edge("finish", END)
-    return graph.compile()
+    return scoped_graph(graph.compile(), max_model_calls)
 
 
 def invoke_session(graph, store: SessionStore, session_id: str, question: str) -> dict:
@@ -82,7 +85,7 @@ def invoke_session(graph, store: SessionStore, session_id: str, question: str) -
     在同一会话内保存缺条件问题，合并补充后重新进入图。
 
     Args:
-        graph (CompiledStateGraph): 已编译的状态图。
+        graph (Runnable): 已编译并封装请求调用额度的同步图入口。
         store (SessionStore): 会话存储。
         session_id (str): 已存在的会话编号。
         question (str): 本轮新问题、对待处理问题的补充，或明确的取消指令。
@@ -121,6 +124,11 @@ def invoke_session(graph, store: SessionStore, session_id: str, question: str) -
         effective = before.pending_question + "\n用户补充：" + question
     state = session_chain_input(effective, before)
     result = graph.invoke(state)
+    # 模型的路由输出格式错误时保留用户原文，供下一轮重新解析。
+    # 只将协议校验错误转为澄清，连接失败和服务异常仍按错误返回。
+    if result.get("error", {}).get("code") == "invalid_route":
+        result = {**result, "status": "clarify",
+                  "message": "模型未能生成有效查询参数，已保留原问题。请补充缺少的条件或重新表述；也可取消旧问题。"}
     # 每次图调用从全新单轮状态开始，旧工具结果与错误不会跨轮继承。
     # 只有澄清状态保留待处理意图；ok 和 error 都会清空，并非所有失败都可续接。
     if result.get("status") == "clarify":
