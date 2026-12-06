@@ -1,5 +1,8 @@
 """
-T08 三类路线节点。校验原始模型的路线参数并复用现有查询与说明接口。
+执行 T08 三类路线，校验模型参数并复用回放查询、检索和回答节点。
+
+路由校验失败可申请一次共享修复；查询仅对暂时性系统错误申请重试。
+实际调用次数与重试额度由外层图入口管理，本模块不再建立独立重试循环。
 """
 
 import json
@@ -7,6 +10,7 @@ import re
 from collections.abc import Callable
 
 from src.chain import METRICS, assemble_answer, query_stats
+from src.execution import claim_retry, query_with_retry, deadline_node
 from src.model.model_client import ModelClientError
 from src.rag_qa import build_answer_prompt as explanation_prompt
 from src.replay.tool_qa import build_answer_prompt as numeric_prompt, read_explicit_target
@@ -14,19 +18,28 @@ from src.replay.tool_request import _unique_object
 from src.retrieval import PROJECT_ROOT
 
 
-def route_parameters(question: str, router: Callable[[str], dict]) -> dict:
+def route_parameters(question: str, router: Callable[[str], dict], feedback: str = "") -> dict:
     """
     请求原始模型给出路线和参数，检查结构、类型及明确用户条件。
 
     Args:
         question (str): 当前完整问题。
         router (Callable): 原始模型客户端，返回包含 response.answer 的结果。
+        feedback (str): 上次校验错误及原输出，首次调用留空；非空时
+            追加修复要求，但仍重新执行完整的结构和用户条件校验。
 
     Returns:
-        dict: 路由原始记录、合法参数，或结构化错误。
+        dict: 始终保留 route_prompt；取得响应时保留 route_response。
+            成功时含合法路线、回放、时刻及指标；缺条件时含 clarify、
+            missing_fields 和 message；失败时含 status 与结构化 error。
+
+    本函数只尝试一次，不自行重试；额外修复由外层 route 节点申请。
+    模板文件读取错误向上传递，由图的节点包装器记录。
     """
     template = (PROJECT_ROOT / "prompts/route_request.txt").read_text(encoding="utf-8")
     prompt = template.replace("{question}", json.dumps(question, ensure_ascii=False))
+    if feedback:
+        prompt += "\n" + feedback + "\n请修正 JSON，保持用户指定的回放、时刻与指标；缺少的条件必须用 null，不得猜测。"
     # 先保留实际提示；模型调用失败时，仍能知道本轮发送了什么问题。
     fields = {"route_prompt": prompt}
     try:
@@ -55,7 +68,7 @@ def route_parameters(question: str, router: Callable[[str], dict]) -> dict:
             raise ValueError("不能同时指定采样点序号和 game_loop。")
         explicit_replay, explicit_ordinal, explicit_frame = read_explicit_target(question)
         if route != "explanation":
-            # 首阶段仅接受当前问题明确提供的时刻和回放，后续接入会话补条件。
+            # 只接受当前完整问题明确提供的条件；会话入口已先合并待补问题与新输入。
             if (replay, ordinal, frame) != (explicit_replay, explicit_ordinal, explicit_frame):
                 raise ValueError("模型参数与用户明确提供的回放或时刻不一致。")
             if replay is None or (ordinal is None and frame is None) or metric is None:
@@ -88,18 +101,43 @@ def build_routed_graph(search: Callable, generate: Callable, router: Callable, *
 
     Args:
         search (Callable): 说明检索函数。
-        generate (Callable): 最终回答客户端。
-        router (Callable): 固定使用原始模型的路线客户端。
+        generate (Callable): 最终回答客户端，由 build_graph 包装调用计数。
+        router (Callable): 原始模型路由客户端，参数修复也使用此客户端。
         budget (tuple | None): 实际分词计数、上下文上限、输出预留。
 
     Returns:
-        CompiledStateGraph: 三类问答路线图。
+        CompiledStateGraph: 三类问答路线图，节点保存各次路由和查询尝试。
+
+    正常由 build_graph 构建并封装请求上下文；直接调用本构建函数不会
+    自动建立模型调用及重试额度，不能替代对外的同步图入口。
     """
     from langgraph.graph import START, END, StateGraph
     from src.chain import build_components
     from src.prompt_budget import fit_prompt
 
     shared = build_components(search, generate, budget=budget)
+
+    def route(state: dict) -> dict:
+        """
+        解析路线；仅对格式或参数校验错误申请共享的一次模型修复。
+
+        Args:
+            state (dict): 含当前完整问题的图状态。
+
+        Returns:
+            dict: 最后一次路由结果，附加 route_attempts 保留首次及修复记录。
+                修复失败时仍返回最终错误，不会发起第三次请求。
+        """
+        first = route_parameters(state["question"], router)
+        attempts = [first]
+        issue = first.get("error")
+        # 合法缺条件直接澄清；连接、身份或额度错误不靠改写参数重试。
+        if issue and issue["code"] == "invalid_route" and claim_retry("route", issue):
+            raw = first.get("route_response", {}).get("response", {}).get("answer", "")
+            feedback = f"上次输出：{json.dumps(raw, ensure_ascii=False)}\n校验错误：{issue['message']}"
+            attempts.append(route_parameters(state["question"], router, feedback))
+        # 业务判断使用最后一次结果，审查时仍能从 attempts 找到首次失败的原文。
+        return {**attempts[-1], "route_attempts": attempts}
 
     def retrieval(state: dict) -> dict:
         """
@@ -229,10 +267,11 @@ def build_routed_graph(search: Callable, generate: Callable, router: Callable, *
 
     # START/END 是框架的入口和结束标记，不是额外业务调用。
     graph = StateGraph(dict)
-    operations = {"route": lambda state: route_parameters(state["question"], router),
-                  "query": query_stats, "retrieval": retrieval, "assembly": assembly, "answer": answer}
+    operations = {"route": route,
+                  "query": lambda state: query_with_retry(state, query_stats),
+                  "retrieval": retrieval, "assembly": assembly, "answer": answer}
     for name, operation in operations.items():
-        graph.add_node(name, wrap(name, operation))
+        graph.add_node(name, deadline_node(name, wrap(name, operation)))
     graph.add_node("finish", finish)
     graph.add_edge(START, "route")
     for name in operations:

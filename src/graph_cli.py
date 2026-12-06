@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import json
 
 from src.context import SessionStore
+from src.execution import request_timeout
 from src.graph import build_graph, invoke_session
 from src.model.model_client import request_answer, ModelClientError
 from src.retrieval import PROJECT_ROOT, NoteRetriever
@@ -17,10 +18,7 @@ from src.retrieval import PROJECT_ROOT, NoteRetriever
 
 def main() -> int:
     """
-    执行单题三路线图并保存原始模型请求和图轨迹。
-
-    Args:
-        无。问题从必填命令行参数 --question 读取。
+    读取命令行问题与执行预算，逐轮运行图并保存原始请求、证据和时间记录。
 
     Returns:
         int: 图成功为 0，澄清或失败为 1。
@@ -28,10 +26,13 @@ def main() -> int:
     # 使用模块说明作为命令行帮助；不提供问题时 argparse 会直接报错退出。
     parser = argparse.ArgumentParser(description=__doc__.strip())
     parser.add_argument("--question", required=True, action="append", help="按顺序重复传入同一会话的多轮输入")
+    parser.add_argument("--timeout-seconds", type=float, help="覆盖整轮时间预算，单位为秒")
     args = parser.parse_args()
     # 模型配置提供服务地址和生成设置，检索配置用于初始化已有说明检索器。
     config = json.loads((PROJECT_ROOT / "configs/model.json").read_text(encoding="utf-8"))
     retrieval = json.loads((PROJECT_ROOT / "configs/retrieval.json").read_text(encoding="utf-8"))
+    execution = json.loads((PROJECT_ROOT / "configs/execution.json").read_text(encoding="utf-8"))
+    total_timeout = args.timeout_seconds if args.timeout_seconds is not None else execution["request_timeout_seconds"]
     service = config["service"]
     url = f"http://{service['host']}:{service['port']}"
     calls = []  # 按调用顺序收集路由及最终回答的实际提示和响应。
@@ -39,7 +40,7 @@ def main() -> int:
     def generate(prompt: str) -> dict:
         """
         调用原始模型并记录请求，检查实际模型身份。
-        发请求、留记录、检查身份
+        按整轮剩余时间限制 HTTP 等待，记录实际等待设置。
 
         Args:
             prompt (str): 路由或最终回答提示。
@@ -49,10 +50,12 @@ def main() -> int:
         """
         # 先追加请求再发 HTTP；若超时或连接失败，该条仍保留已发送的提示。
         # 本闭包通过 append 修改外层列表，无需 nonlocal（没有重新绑定 calls）。
-        entry = {"prompt": prompt}
+        # 不能让后续调用重新获得完整的单次等待额度。
+        timeout = request_timeout(service["timeout_seconds"])
+        entry = {"prompt": prompt, "timeout_seconds": timeout}
         calls.append(entry)
         result = request_answer(url, {"prompt": prompt, "max_new_tokens": config["max_new_tokens"]},
-                                service["timeout_seconds"])
+                                timeout)
         # entry 已在 calls 中，追加结果会同步反映到同一条记录。
         entry["result"] = result
         expected = ("model_id", "revision", "enable_thinking", "max_new_tokens")
@@ -75,7 +78,8 @@ def main() -> int:
     store = SessionStore()
     # router 和 generate 目前注入同一个客户端：先判断路线，再生成回答。
     # 提供 router 才启用三路线；NoteRetriever.search 仅在经过 retrieval 时调用。
-    graph = build_graph(NoteRetriever(retrieval).search, generate, router=generate, budget=budget)
+    graph = build_graph(NoteRetriever(retrieval).search, generate, router=generate, budget=budget,
+                        request_timeout_seconds=total_timeout)
     sid = store.create().session_id
     turns = []
     for question in args.question:
@@ -94,11 +98,14 @@ def main() -> int:
     with output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, ensure_ascii=False, indent=2)
     print(f"运行记录：{output}")
-    # 优先显示最终回答；没有回答时显示澄清文字，否则显示结构化错误。
+    # 错误优先显示停止原因；成功显示回答，缺条件时显示澄清文字。
     for turn in turns:
         print(f"输入：{turn.get('user_input', turn['question'])}")
-        print(turn.get("response", {}).get("response", {}).get("answer",
-              turn.get("message", turn.get("error"))))
+        # 节点返回后才发现超时时，响应仍作为证据保留，但不能展示成成功回答。
+        if turn.get("status") == "error":
+            print(turn.get("error"))
+        else:
+            print(turn.get("response", {}).get("response", {}).get("answer", turn.get("message")))
     # 澄清也返回 1：表示当前问题尚未完成回答，不代表一定发生服务故障。
     return 0 if result.get("status") == "ok" else 1
 

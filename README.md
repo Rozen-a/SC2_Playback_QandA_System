@@ -6,7 +6,7 @@
 
 本项目围绕 SC2 游戏回放开展数据解析与整理，为后续回放问答和模型效果对比提供数据基础。项目按照任务书分阶段实现，并保存各阶段的代码、运行结果和核对记录。
 
-当前已完成 T00—T07 的环境准备、回放解析、模型服务、提示对比、查询与说明检索、固定混合问答流程，以及会话接口和输入预算验收。T08 已完成状态图节点及三类路线的模拟测试，三类路线已通过本批真实联调，缺回放、缺时刻恢复和取消后新提问已通过真实联调。现有入口包括命令行脚本和本机 HTTP 模型服务。
+当前已完成 T00—T07 的环境准备、回放解析、模型服务、提示对比、查询与说明检索、固定混合问答流程，以及会话接口和输入预算验收。T08 状态图、三类路线、补条件恢复、取消及有界执行已完成阶段验收：72 项回归测试与 8 份固定真实记录核对通过。现有入口包括命令行脚本和本机 HTTP 模型服务。
 
 T03 已完成三版推理、模板选型和预留题复核。示例版作为后续提示基线，复核发现它仍会遗漏数值和证据不足的理由。
 
@@ -37,6 +37,7 @@ T06 后续在 A、B 上验证了双方数值、字段解释和两类来源同时
 SC2_Playback_QandA_System/
 ├── configs/
 │   ├── example.json              # 配置读取示例
+│   ├── execution.json            # T08 整轮请求时间预算
 │   ├── model.json                # 回答模型版本、位置和生成设置
 │   └── retrieval.json            # T05 向量模型和检索设置
 ├── data/
@@ -102,8 +103,11 @@ SC2_Playback_QandA_System/
 │   ├── test_context.py           # 会话隔离、追问与切换测试
 │   ├── test_prompt_budget.py     # 长度预算测试
 │   ├── test_execution.py         # 调用上限、失败计数与逐轮隔离测试
+│   ├── test_deadline.py          # 截止时间、超时停止与剩余等待测试
+│   ├── test_graph_retries.py     # 参数修复与工具共享重试额度测试
 │   ├── test_graph.py             # 状态图路径测试
 │   ├── verify_context_acceptance.py # T07 真实查询与预算验收汇总
+│   ├── verify_graph_acceptance.py # T08 测试与真实日志验收汇总
 │   ├── test_stats_validation.py   # T01 统计字段边界测试
 │   ├── test_export_records.py     # T01 导出结果与源数据对应检查
 │   ├── test_tools.py              # T04 查询工具测试
@@ -522,7 +526,7 @@ $longText = '长' * 4100
 
 ### T08 状态图节点
 
-`src/graph.py` 已用 LangGraph 连接共享 Runnable，支持完整混合题以及缺条件时返回澄清。调用接口为 `invoke_session(graph, store, session_id, question)`。三类路线已实现，本批真实选路通过 3/3，跨轮恢复已实现，缺回放、缺时刻和取消后新提问均已通过真实联调，每轮最多 6 次模型调用的限制已实现，路由与回答统一计数；共享重试额度和总超时控制尚待实现。[节点与字段说明](docs/flow.md)
+`src/graph.py` 已用 LangGraph 连接共享 Runnable，支持完整混合题以及缺条件时返回澄清。调用接口为 `invoke_session(graph, store, session_id, question)`。三类路线已实现，本批真实选路通过 3/3，跨轮恢复已实现，缺回放、缺时刻和取消后新提问均已通过真实联调，每轮最多 6 次模型调用的限制已实现，路由与回答统一计数；参数修复与工具重试已共享一次额度，整轮截止时间控制已实现，72 项本机回归测试通过，60 秒默认预算与 10 秒覆盖预算的真实解释题联调均通过；超时停止边界使用模拟时钟测试验证。[节点与字段说明](docs/flow.md)
 
 验证环境使用基础 Python 的 `langchain-core==1.8.1` 和 `langgraph==1.2.23`，项目虚拟环境继承。可用完整自动测试验证节点结构，无需启动 T02 服务：
 
@@ -540,7 +544,7 @@ T08-01 节点和 T08-02 三路线模拟测试已通过，共 41 项测试。三�
 .\.venv\Scripts\python.exe -X utf8 -m src.graph_cli --question "回放 A 的第二个采样点，双方当前矿量各是多少？当前矿量是什么意思？"
 ```
 
-运行记录保存在 `results/T08/graph_<UTC时间>.json`，包含原始路线输出、校验结果、实际路径、工具数据、说明片段和最终模型响应。数值、解释、混合题预期分别走 numeric、explanation、mixed。缺条件恢复支持重复传入 --question，在同一命令内先澄清再补充；输入“取消旧问题”清空待处理问题。多轮运行记录保存在 turns。每轮图执行结果的 `execution` 记录调用上限 `model_call_limit`、已发起次数 `model_calls_used` 和额度停止原因 `stop_reason`。默认上限为 6，路由与回答共享；调用失败仍占用次数，达到上限后返回 `model_call_limit` 错误。补充条件后重新执行图时使用新额度。共享重试与总超时控制尚待实现。
+运行记录保存在 `results/T08/graph_<UTC时间>.json`，包含原始路线输出、校验结果、实际路径、工具数据、说明片段和最终模型响应。数值、解释、混合题预期分别走 numeric、explanation、mixed。缺条件恢复支持重复传入 --question，在同一命令内先澄清再补充；输入“取消旧问题”清空待处理问题。多轮运行记录保存在 turns。每轮图执行结果的 `execution` 记录调用上限 `model_call_limit`、已发起次数 `model_calls_used` 和额度停止原因 `stop_reason`。默认上限为 6，路由与回答共享；调用失败仍占用次数，额度用完后若继续申请调用，返回 `model_call_limit` 错误。补充条件后重新执行图时使用新额度。参数修复与工具重试合计最多一次，`execution` 中增加 `retry_limit`、`retries_used` 和 `retry_events`。`route_attempts` 与 `query_attempts` 分别保留原始路由尝试和查询尝试；合法缺条件直接澄清，不可查时刻及数据错误不重试。整轮截止时间控制已实现，72 项本机回归测试通过，60 秒默认预算与 10 秒覆盖预算的真实解释题联调均通过；超时停止边界使用模拟时钟测试验证。
 
 > ## 数据来源与官方资料
 
@@ -598,3 +602,35 @@ T08-01 节点和 T08-02 三路线模拟测试已通过，共 41 项测试。三�
 > **[13] VS Code Python** **入门** 环境选择、运行与调试示例。
 >
 > https://code.visualstudio.com/docs/python/python-tutorial
+
+
+### T08 阶段验收
+
+在仓库根目录运行，无需启动模型服务：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -B -m tests.verify_graph_acceptance
+```
+
+脚本会自行执行全部回归测试，并核对固定的 8 份三路线、补条件恢复、取消和时间预算真实记录。结果保存在 `results/T08/acceptance_<UTC时间>.json`，全部通过显示 `T08 ok`，失败返回非零退出码；缺失记录和跳过测试不能算通过。也支持在 IDE 中直接运行 `tests/verify_graph_acceptance.py`。
+
+报告分别保存当前自动测试和已有真实日志证据，包含路径、输入哈希及失败详情；不发送新的模型请求，不将历史日志视为当前代码的新一次真实推理。真实正常预算记录与模拟超时、重试边界分别核对。2026-12-07 本机正式验收通过，72 项测试无失败或跳过，8 份真实记录核对全部通过。[正式验收报告](results/T08/acceptance_20261206T171417082162Z.json)。
+
+### T08 整轮时间预算
+
+`configs/execution.json` 的 `request_timeout_seconds` 默认 60 秒。此值是项目的初始配置，可按实测调整；图每次 `invoke` 重新计时，不含分词器和检索器的启动加载。配置只影响 T08 图入口，不改变 T02 独立客户端的等待设置。
+
+```powershell
+# 使用默认时间预算。
+.\.venv\Scripts\python.exe -X utf8 -m src.graph_cli --question "当前矿量是什么意思？"
+# 仅本次运行覆盖为 10 秒。
+.\.venv\Scripts\python.exe -X utf8 -m src.graph_cli --timeout-seconds 10 --question "当前矿量是什么意思？"
+```
+
+步骤前后及重试前检查截止时间，调用模型前检查是否到期。HTTP 等待设置采用原有单次等待值与本轮剩余时间的较小值，实际值保存到 `model_calls` 的 `timeout_seconds`。到期返回 `request_deadline`，保留已完成证据和尝试记录。`execution.time_budget` 保存 `timeout_seconds`、`elapsed_seconds`、`remaining_seconds` 和 `stop_stage`；计时使用单调时钟。
+
+这是同步步骤间的截止时间控制，不能强制中断正在执行的查询或取消服务端 GPU 生成。HTTP 连接及读取超时也不等同严格的整轮墙钟上限，所以实际耗时可能超过配置值。超过期限才返回的回答保留供排查，终端和会话历史以超时原因展示，不作为成功回答。测试不需要模型服务：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -B -m unittest tests.test_deadline -v
+```

@@ -17,13 +17,15 @@ class GraphSessionTests(TestCase):
 
     def test_invalid_null_string_preserves_question_for_next_turn(self):
         """
-        首轮字符串 null 被拒后保留原问题，补回放时恢复正确时刻。
+        首轮字符串 null 修复一次仍无效后保留原问题，补回放时恢复正确时刻。
         """
         question = "第二个采样点，双方当前矿量各是多少？"
         invalid = {"route": "numeric", "replay_id": "null", "sample_ordinal": 2,
                    "game_loop": None, "metric": "minerals_current"}
         valid = {**invalid, "replay_id": "A"}
-        router = Mock(side_effect=[{"response": {"answer": json.dumps(value)}} for value in (invalid, valid)])
+        # 前两次响应属于首轮的首次路由和一次修复，均输出字符串 "null"。
+        # 第三次在用户补充回放后返回合法参数，核对修复失败后仍能跨轮恢复。
+        router = Mock(side_effect=[{"response": {"answer": json.dumps(value)}} for value in (invalid, invalid, valid)])
         generate = Mock(return_value={"response": {"answer": "答案：Lambo 35、MaxPax 40。"}})
         graph = build_graph(Mock(), generate, router=router)
         store = SessionStore()
@@ -31,6 +33,8 @@ class GraphSessionTests(TestCase):
         first = invoke_session(graph, store, sid, question)
         self.assertEqual(first["status"], "clarify")
         self.assertEqual(first["error"]["code"], "invalid_route")
+        self.assertEqual(first["execution"]["retries_used"], 1)
+        self.assertEqual(len(first["route_attempts"]), 2)
         self.assertEqual(store.get(sid).pending_question, question)
         generate.assert_not_called()
         second = invoke_session(graph, store, sid, "回放 A")

@@ -1,0 +1,480 @@
+{
+  "stage": "T08",
+  "created_at_utc": "2026-12-06T17:14:17.069036+00:00",
+  "status": "ok",
+  "automated_tests": {
+    "passed": true,
+    "discovered": 72,
+    "tests_run": 72,
+    "required_modules": {
+      "test_graph": 4,
+      "test_graph_sessions": 3,
+      "test_execution": 7,
+      "test_graph_retries": 10,
+      "test_deadline": 11
+    },
+    "test_ids": [
+      "test_chain.ChainTests.test_invalid_ordinal_stops_downstream_calls",
+      "test_chain.ChainTests.test_mixed_evidence_reaches_one_generation",
+      "test_chain.ChainTests.test_oversized_required_question_stops_before_generation",
+      "test_chain.ChainTests.test_session_history_is_trimmed_before_generation",
+      "test_context.SessionStoreTests.test_failed_switch_preserves_state",
+      "test_context.SessionStoreTests.test_followups_query_each_turn_and_update_target",
+      "test_context.SessionStoreTests.test_history_keeps_recent_messages_without_changing_old_snapshot",
+      "test_context.SessionStoreTests.test_interleaved_sessions_keep_separate_targets_and_history",
+      "test_context.SessionStoreTests.test_other_side_without_focus_needs_clarification",
+      "test_context.SessionStoreTests.test_switch_clears_conditions_without_affecting_other_sessions",
+      "test_deadline.DeadlineTests.test_answer_expiry_is_not_saved_as_successful_history",
+      "test_deadline.DeadlineTests.test_expired_budget_never_enters_model_client",
+      "test_deadline.DeadlineTests.test_expiry_prevents_parameter_repair",
+      "test_deadline.DeadlineTests.test_expiry_prevents_query_retry",
+      "test_deadline.DeadlineTests.test_http_wait_uses_remaining_time",
+      "test_deadline.DeadlineTests.test_invalid_total_time_is_rejected",
+      "test_deadline.DeadlineTests.test_next_turn_has_fresh_deadline",
+      "test_deadline.DeadlineTests.test_normal_execution_records_time_budget",
+      "test_deadline.DeadlineTests.test_query_expiry_keeps_returned_evidence",
+      "test_deadline.DeadlineTests.test_retrieval_expiry_keeps_notes_without_generation",
+      "test_deadline.DeadlineTests.test_route_expiry_stops_retrieval_and_answer",
+      "test_execution.GraphExecutionTests.test_default_budget_counts_route_and_answer",
+      "test_execution.GraphExecutionTests.test_invalid_limits_are_rejected",
+      "test_execution.GraphExecutionTests.test_one_call_budget_blocks_answer",
+      "test_execution.GraphExecutionTests.test_reused_graph_has_fresh_budget_each_turn",
+      "test_execution.GraphExecutionTests.test_route_failure_is_counted_and_next_turn_can_run",
+      "test_execution.ModelCallBudgetTests.test_failed_request_still_uses_one_call",
+      "test_execution.ModelCallBudgetTests.test_seventh_call_is_blocked",
+      "test_export_records.ExportRecordTests.test_sample_matches_raw_evidence",
+      "test_graph.GraphTests.test_complete_mixed_question",
+      "test_graph.GraphTests.test_invalid_route_never_queries_or_generates",
+      "test_graph.GraphTests.test_missing_time_ends_with_clarification",
+      "test_graph.GraphTests.test_three_routes_execute_different_nodes",
+      "test_graph_retries.GraphRetryTests.test_each_turn_has_a_new_retry_allowance",
+      "test_graph_retries.GraphRetryTests.test_fixed_graph_also_uses_shared_query_retry",
+      "test_graph_retries.GraphRetryTests.test_invalid_repair_stops_after_two_route_calls",
+      "test_graph_retries.GraphRetryTests.test_missing_condition_does_not_use_retry",
+      "test_graph_retries.GraphRetryTests.test_parameter_repair_leaves_no_retry_for_query",
+      "test_graph_retries.GraphRetryTests.test_parameter_repair_succeeds_and_counts_model_call",
+      "test_graph_retries.GraphRetryTests.test_query_retry_succeeds_with_same_target",
+      "test_graph_retries.GraphRetryTests.test_repair_cannot_bypass_model_call_limit",
+      "test_graph_retries.GraphRetryTests.test_second_query_failure_stops_without_answer",
+      "test_graph_retries.GraphRetryTests.test_unavailable_time_and_invalid_data_are_not_retried",
+      "test_graph_sessions.GraphSessionTests.test_cancel_and_conflicting_supplement_do_not_call_model",
+      "test_graph_sessions.GraphSessionTests.test_invalid_null_string_preserves_question_for_next_turn",
+      "test_graph_sessions.GraphSessionTests.test_missing_condition_resumes_and_clears_pending",
+      "test_prompt_budget.PromptBudgetTests.test_keeps_history_when_budget_allows",
+      "test_prompt_budget.PromptBudgetTests.test_rejects_oversized_required_evidence",
+      "test_prompt_budget.PromptBudgetTests.test_removes_history_before_optional_notes",
+      "test_stats_validation.StatValidationTests.test_boolean_is_not_a_count",
+      "test_stats_validation.StatValidationTests.test_changed_positive_value_is_not_accepted",
+      "test_stats_validation.StatValidationTests.test_missing_is_not_zero",
+      "test_stats_validation.StatValidationTests.test_negative_clamped_to_zero_is_not_accepted",
+      "test_stats_validation.StatValidationTests.test_string_is_not_silently_converted",
+      "test_stats_validation.StatValidationTests.test_zero_is_valid",
+      "test_tool_qa.ToolQATests.test_preserves_query_when_answer_service_fails",
+      "test_tool_qa.ToolQATests.test_queries_stats_and_passes_signed_difference_to_answer",
+      "test_tool_qa.ToolQATests.test_resolves_second_sample_from_available_frames",
+      "test_tool_qa.ToolQATests.test_retries_wrong_parameter_and_keeps_requested_frame",
+      "test_tool_qa.ToolQATests.test_shares_one_retry_and_stops_without_an_answer",
+      "test_tool_request.ToolRequestTests.test_accepts_both_supported_tools",
+      "test_tool_request.ToolRequestTests.test_rejects_invalid_json_and_unknown_tools",
+      "test_tool_request.ToolRequestTests.test_rejects_wrong_argument_sets_and_types",
+      "test_tool_request.ToolRequestTests.test_retries_once_and_reports_both_attempts",
+      "test_tool_request.ToolRequestTests.test_returns_valid_first_answer_without_retry",
+      "test_tool_request.ToolRequestTests.test_stops_after_second_invalid_answer",
+      "test_tools.ReplayQueryTests.test_excludes_frame_with_duplicate_player_rows",
+      "test_tools.ReplayQueryTests.test_lists_only_exported_common_frames",
+      "test_tools.ReplayQueryTests.test_missing_value_leaves_only_its_difference_unavailable",
+      "test_tools.ReplayQueryTests.test_rejects_invalid_and_unknown_replay_ids",
+      "test_tools.ReplayQueryTests.test_rejects_unavailable_and_invalid_frames",
+      "test_tools.ReplayQueryTests.test_returns_stats_source_and_signed_differences"
+    ],
+    "failures": [],
+    "errors": [],
+    "skipped": [],
+    "loader_errors": []
+  },
+  "saved_real_records": {
+    "numeric": {
+      "path": "results/T08/graph_20261125T190705563816Z.json",
+      "kind": "saved_real_run",
+      "sha256": "037c0807e43d58b234279d975da2afb78f753c13ad7e51dc1cc36955afa20b71",
+      "checks": {
+        "turn_1.original_model": true,
+        "turn_1.model_call_count": true,
+        "turn_1.success": true,
+        "turn_1.route_path": true,
+        "turn_1.tool_matches_current_export": true,
+        "turn_1.answer_values_and_tracker": true,
+        "requested_route": true
+      },
+      "turns": [
+        {
+          "status": "ok",
+          "route": "numeric",
+          "graph_nodes": [
+            "route",
+            "query",
+            "assembly",
+            "answer",
+            "finish"
+          ],
+          "execution": null,
+          "model_calls": 2,
+          "answer": "答案：双方当前矿量分别为 35 和 40。\n来源：tracker_index=238、239。"
+        }
+      ],
+      "passed": true
+    },
+    "explanation": {
+      "path": "results/T08/graph_20261125T190720926169Z.json",
+      "kind": "saved_real_run",
+      "sha256": "693ac41ceb75c3343db0569392750832efd1dc622322493c54b6d9eea6d0214b",
+      "checks": {
+        "turn_1.original_model": true,
+        "turn_1.model_call_count": true,
+        "turn_1.success": true,
+        "turn_1.route_path": true,
+        "turn_1.notes_match_current_source": true,
+        "turn_1.note_citations": true,
+        "requested_route": true
+      },
+      "turns": [
+        {
+          "status": "ok",
+          "route": "explanation",
+          "graph_nodes": [
+            "route",
+            "retrieval",
+            "assembly",
+            "answer",
+            "finish"
+          ],
+          "execution": null,
+          "model_calls": 2,
+          "answer": "答案：当前矿量表示玩家在该采样点当前可用的矿量。\n来源：K01。"
+        }
+      ],
+      "passed": true
+    },
+    "mixed": {
+      "path": "results/T08/graph_20261125T190744507862Z.json",
+      "kind": "saved_real_run",
+      "sha256": "0dfb23cde4cf8b1aef1a3e491df3e476d6e5ae08e85923a09ff654899135b2f1",
+      "checks": {
+        "turn_1.original_model": true,
+        "turn_1.model_call_count": true,
+        "turn_1.success": true,
+        "turn_1.route_path": true,
+        "turn_1.tool_matches_current_export": true,
+        "turn_1.answer_values_and_tracker": true,
+        "turn_1.mixed_records": true,
+        "turn_1.mixed_source_format": true,
+        "turn_1.notes_match_current_source": true,
+        "turn_1.note_citations": true,
+        "requested_route": true
+      },
+      "turns": [
+        {
+          "status": "ok",
+          "route": "mixed",
+          "graph_nodes": [
+            "route",
+            "query",
+            "retrieval",
+            "assembly",
+            "answer",
+            "finish"
+          ],
+          "execution": null,
+          "model_calls": 2,
+          "answer": "双方数值：Lambo: 35, MaxPax: 40  \n字段含义：minerals_current 表示玩家在该采样点当前可用的矿量。字段检查会对照已解码的原始统计键 0 与解析器的 minerals_current 属性。  \n数值来源：tracker_index=238、239  \n说明来源：K01"
+        }
+      ],
+      "passed": true
+    },
+    "resume_replay": {
+      "path": "results/T08/graph_20261126T092342662653Z.json",
+      "kind": "saved_real_run",
+      "sha256": "adb11f8c8c0f766cf69cf616a28340cdfef1d7ed296b066372d3b411cb67a1d8",
+      "checks": {
+        "turn_1.original_model": true,
+        "turn_1.model_call_count": true,
+        "turn_1.clarify_ends": true,
+        "turn_2.original_model": true,
+        "turn_2.model_call_count": true,
+        "turn_2.success": true,
+        "turn_2.route_path": true,
+        "turn_2.tool_matches_current_export": true,
+        "turn_2.answer_values_and_tracker": true,
+        "restored_question": true,
+        "pending_saved_then_cleared": true,
+        "same_session": true,
+        "restored_target": true,
+        "correct_missing_condition": true
+      },
+      "turns": [
+        {
+          "status": "clarify",
+          "route": "numeric",
+          "graph_nodes": [
+            "route",
+            "finish"
+          ],
+          "execution": null,
+          "model_calls": 1,
+          "answer": null
+        },
+        {
+          "status": "ok",
+          "route": "numeric",
+          "graph_nodes": [
+            "route",
+            "query",
+            "assembly",
+            "answer",
+            "finish"
+          ],
+          "execution": null,
+          "model_calls": 2,
+          "answer": "答案：Lambo 和 MaxPax 的当前矿量分别为 35 和 40。\n来源：tracker_index=238、239。"
+        }
+      ],
+      "passed": true
+    },
+    "resume_time": {
+      "path": "results/T08/graph_20261126T091345983069Z.json",
+      "kind": "saved_real_run",
+      "sha256": "7cb2cc8469932d7da08d99a5d5942da2abede01224c92c742f1be9c968e543bc",
+      "checks": {
+        "turn_1.original_model": true,
+        "turn_1.model_call_count": true,
+        "turn_1.clarify_ends": true,
+        "turn_2.original_model": true,
+        "turn_2.model_call_count": true,
+        "turn_2.success": true,
+        "turn_2.route_path": true,
+        "turn_2.tool_matches_current_export": true,
+        "turn_2.answer_values_and_tracker": true,
+        "restored_question": true,
+        "pending_saved_then_cleared": true,
+        "same_session": true,
+        "restored_target": true,
+        "correct_missing_condition": true
+      },
+      "turns": [
+        {
+          "status": "clarify",
+          "route": "numeric",
+          "graph_nodes": [
+            "route",
+            "finish"
+          ],
+          "execution": null,
+          "model_calls": 1,
+          "answer": null
+        },
+        {
+          "status": "ok",
+          "route": "numeric",
+          "graph_nodes": [
+            "route",
+            "query",
+            "assembly",
+            "answer",
+            "finish"
+          ],
+          "execution": null,
+          "model_calls": 2,
+          "answer": "答案：双方当前矿量分别为 35 和 40。\n来源：tracker_index=238、239。"
+        }
+      ],
+      "passed": true
+    },
+    "cancel": {
+      "path": "results/T08/graph_20261126T091429980635Z.json",
+      "kind": "saved_real_run",
+      "sha256": "92d7288455dd8c05cb88f41f35ba807b30a5deded450cdbb72c8dd447b1a9e68",
+      "checks": {
+        "turn_1.original_model": true,
+        "turn_1.model_call_count": true,
+        "turn_1.clarify_ends": true,
+        "turn_2.original_model": true,
+        "turn_2.cancel_no_model": true,
+        "turn_3.original_model": true,
+        "turn_3.model_call_count": true,
+        "turn_3.success": true,
+        "turn_3.route_path": true,
+        "turn_3.notes_match_current_source": true,
+        "turn_3.note_citations": true,
+        "cancel_sequence": true,
+        "cancel_clears_pending": true,
+        "new_question_explanation": true
+      },
+      "turns": [
+        {
+          "status": "clarify",
+          "route": "numeric",
+          "graph_nodes": [
+            "route",
+            "finish"
+          ],
+          "execution": null,
+          "model_calls": 1,
+          "answer": null
+        },
+        {
+          "status": "cancelled",
+          "route": null,
+          "graph_nodes": [],
+          "execution": null,
+          "model_calls": 0,
+          "answer": null
+        },
+        {
+          "status": "ok",
+          "route": "explanation",
+          "graph_nodes": [
+            "route",
+            "retrieval",
+            "assembly",
+            "answer",
+            "finish"
+          ],
+          "execution": null,
+          "model_calls": 2,
+          "answer": "答案：当前气量表示玩家在该采样点当前可用的气量。\n来源：K02。"
+        }
+      ],
+      "passed": true
+    },
+    "default_deadline": {
+      "path": "results/T08/graph_20261206T170246214601Z.json",
+      "kind": "saved_real_run",
+      "sha256": "2dd1888094167a99c9a9d9e6636c032b0d620f23cf45b2622b054eee002178d9",
+      "checks": {
+        "turn_1.original_model": true,
+        "turn_1.model_call_count": true,
+        "turn_1.success": true,
+        "turn_1.route_path": true,
+        "turn_1.notes_match_current_source": true,
+        "turn_1.note_citations": true,
+        "time_budget": true,
+        "normal_execution_limits": true,
+        "http_wait_bound": true
+      },
+      "turns": [
+        {
+          "status": "ok",
+          "route": "explanation",
+          "graph_nodes": [
+            "route",
+            "retrieval",
+            "assembly",
+            "answer",
+            "finish"
+          ],
+          "execution": {
+            "model_call_limit": 6,
+            "model_calls_used": 2,
+            "stop_reason": null,
+            "retry_limit": 1,
+            "retries_used": 0,
+            "retry_events": [],
+            "time_budget": {
+              "timeout_seconds": 60.0,
+              "elapsed_seconds": 3.687,
+              "remaining_seconds": 56.313,
+              "stop_stage": null
+            }
+          },
+          "model_calls": 2,
+          "answer": "答案：当前矿量表示玩家在该采样点当前可用的矿量。\n来源：K01。"
+        }
+      ],
+      "passed": true
+    },
+    "short_deadline": {
+      "path": "results/T08/graph_20261206T170305784974Z.json",
+      "kind": "saved_real_run",
+      "sha256": "ec7a4aa0a935d9ba3d6e87cf1b124ddaf23ca8450d2d54cf732c1ac4208f51da",
+      "checks": {
+        "turn_1.original_model": true,
+        "turn_1.model_call_count": true,
+        "turn_1.success": true,
+        "turn_1.route_path": true,
+        "turn_1.notes_match_current_source": true,
+        "turn_1.note_citations": true,
+        "time_budget": true,
+        "normal_execution_limits": true,
+        "http_wait_bound": true,
+        "answer_wait_shrinks": true
+      },
+      "turns": [
+        {
+          "status": "ok",
+          "route": "explanation",
+          "graph_nodes": [
+            "route",
+            "retrieval",
+            "assembly",
+            "answer",
+            "finish"
+          ],
+          "execution": {
+            "model_call_limit": 6,
+            "model_calls_used": 2,
+            "stop_reason": null,
+            "retry_limit": 1,
+            "retries_used": 0,
+            "retry_events": [],
+            "time_budget": {
+              "timeout_seconds": 10.0,
+              "elapsed_seconds": 2.609,
+              "remaining_seconds": 7.391,
+              "stop_stage": null
+            }
+          },
+          "model_calls": 2,
+          "answer": "答案：当前矿量表示玩家在该采样点当前可用的矿量。\n来源：K01。"
+        }
+      ],
+      "passed": true
+    }
+  },
+  "input_sha256": {
+    "src/graph.py": "76890d5f20db67ebb27d55f1c8014b4bcc9e8846d2e1c85eec901b1b0c591021",
+    "src/routing.py": "be1393a449ffb953415f28525a19e94ea18b57817f25ecffc43c9ad2202e69ac",
+    "src/execution.py": "4b2a59449ac9923fe23f78cbc40bc4b2468eeb565bfa98c2938471b66b38a6a3",
+    "src/graph_cli.py": "1c1f37e393115caf04c4f87d1404a56b1b6ff2a1fe7fbce153d7d1aaedfd1eb3",
+    "src/chain.py": "9360c48573f74b57b92304f97a6d1e4d6606903cfc4f2b7af74c8f3b50da0aeb",
+    "src/context.py": "16ece5b8b7109b8b4a1a91027d9799fe0740cb74ed11d152cc5407506688518e",
+    "src/tools.py": "8fe7aafcf5a2047e6b7a3ddcdb79b3f999e0412325d623910855303dd770fd60",
+    "prompts/route_request.txt": "4f818885417ffad7fbf4189015ce823db7bb9496994aaf73ef0c039fa3e8e4b4",
+    "configs/model.json": "3be5e3dde72b6b697284b0b0fcd76225f63d6fd95edc73b338292e61adb3e470",
+    "configs/execution.json": "59b2a03870cd9ed17af500d3b03d71eb3f3f0ec517407a50065c01d2e303af14",
+    "knowledge/notes.jsonl": "effa7d51ebc9847f365216dc72a1fb9ed165440f9f18389ed66ed6445d1ff53e",
+    "docs/fields.md": "3b7ef0d1bf050b81dcf9c07748f635dbb2f806bb2ce1a3395c64f5ad5b66b6b0",
+    "data/processed/A_info.json": "9e732a281b9bc0e034ec1365d541f3f989aa26ca900f20e7944bb03aae29a8b1",
+    "data/processed/A_stats_sample.csv": "ce53a33b3355703b04918721a030e37cbfbcd3963b2e4114a6b96c1abd247cb2",
+    "tests/test_chain.py": "3a926490ae0f75a57ff93e0e2d4465d8e35c6d035e94f9a7e2f4e27d77288cf1",
+    "tests/test_context.py": "d2311e77eac2512d962c98212188702e196f15591eae11e0506267ccb3e2a9dc",
+    "tests/test_deadline.py": "eb707d4eb40a2186285828458d5466099c67cf37ac25a6772d21224c62f45d3a",
+    "tests/test_execution.py": "bc97238b71a8eef0907dbc0519932b473a1bef98f16dd3dfc8edc758aeeabd26",
+    "tests/test_export_records.py": "28db72c6932ad4b4c4ad4611ecb649b659c7014439839c434647fbddc77fc03d",
+    "tests/test_graph.py": "f60f034a6e610126d47f74a2e3db996a5ba1649bd51c939c4b2788c71ff4e82c",
+    "tests/test_graph_retries.py": "23462d42ceec1606d94fbd937e6b20e9de887e660bc1a8cd3840625b8f195e27",
+    "tests/test_graph_sessions.py": "4ce8c65f22f749cad152cc34ad4d6b3363d05bb50f08fe8700d809a4046804fb",
+    "tests/test_prompt_budget.py": "33f1cef238d2c956e1b7b716643e881cf18c61561c0259efc1be2f09fc9cea0e",
+    "tests/test_stats_validation.py": "94ec5a9c05a37b8b71f4fdb87ed5e5adffaeda945921c69afc2dc90ea169cc9f",
+    "tests/test_tool_qa.py": "e44b4bc44e521bbe95df053884556a9cc1ba50b0ca074d25a465d4ee4a5f87cd",
+    "tests/test_tool_request.py": "4137fd90deec998f550c11799f6b68e6b36c41011026d3903417d46c7ee86a1d",
+    "tests/test_tools.py": "d351911b1809c8f1354c0cde6b94d8e82ab26edddb4a0ee007915c85ab8e6c38",
+    "tests/verify_graph_acceptance.py": "0485e6927acd2cb659244432bf183f5825f60e5632d8316af17a1b56999fd238"
+  },
+  "scope": {
+    "fresh_model_requests": 0,
+    "current_code": "自动测试执行当前实现，模型及故障使用模拟响应。",
+    "historical_runs": "按固定路径核对已有真实日志，不重新执行历史模型请求。",
+    "deadline": "真实日志验证正常完成及剩余等待；超时停止由模拟时钟测试验证。",
+    "quality": "检查路径、数值、来源和已定义断言，不代表所有问题均能回答正确。"
+  }
+}
